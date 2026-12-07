@@ -253,6 +253,10 @@ KeyCodeAndGlyph kSpecialGlyph[] =
 	[self displayShortcut:self.keyString];
 
 //	printf("\nperformKeyEquivalent called.keycode=%d, modifier=%d\n", keyCode, modifiers);
+
+	// The key was recorded, so it is handled: without this the result was undefined,
+	// and a NO lets AppKit pass Command+Q or Command+W on to the main menu.
+	return YES;
 }
 
 - (void)displayShortcut:(NSString*)theKey
