@@ -435,6 +435,19 @@ FindMenuItem(CFArrayRef menuItemsArray, CFURLRef inSubmenuPath, CFStringRef inIt
 	return isFound;
 }
 
+//The Finder by identity, not by its display name: any application can call itself "Finder",
+//and the Finder path sends it Apple Events and takes its answer as the list of selected files.
+static BOOL IsFinderProcess(const ProcessSerialNumber *inPSN)
+{
+	if(inPSN == nullptr)
+		return NO;
+	pid_t pid = 0;
+	if(GetProcessPID(inPSN, &pid) != noErr)
+		return NO;
+	NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
+	return [app.bundleIdentifier isEqualToString:@"com.apple.finder"];
+}
+
 static inline
 CFStringRef CopyCurrentTextSelectionWithAccessibility()
 {
@@ -733,7 +746,7 @@ CFStringRef CopyCurrentTextSelectionWithAccessibility()
 
 	AEInitializeDescInline(outDesc);
 
-	if((prefersTextContext == false) && [processName isEqualToString:@"Finder"])
+	if((prefersTextContext == false) && IsFinderProcess(psnPtr))
 	{
 #if _DEBUG_
 		printf("Shortcut Observer->CreateFrontAppContext. Front process is Finder\n");
@@ -1068,7 +1081,7 @@ Cleanup:
 		if(err == noErr)
 		{
 			err = CopyProcessName (&frontProcess, &processName);
-			if( (err == noErr) && (kCFCompareEqualTo == CFStringCompare(processName, CFSTR("Finder"), 0)) )
+			if( (err == noErr) && IsFinderProcess(&frontProcess) )
 				prefersTextContext = false;
 		}
 
