@@ -204,11 +204,15 @@ HasConflictForHotKey(CFArrayRef inShortcutList,
 }
 
 //caller responsible for releasing string put in outKeyChar
-void
+//Returns true when the entry has a key: KEYCODE is present and is a number that is not negative.
+//Key code 0 is a real key (A), so the value alone cannot say "no key";
+//key code 0 with an empty KEYCHAR is the editor's empty record and counts as no key.
+Boolean
 CopyShortcutKeyAndModifiers(CFDictionaryRef theDict,
 							CFStringRef *outKeyChar, CFIndex *outModifiers, CFIndex *outKeyCode)
 {
 	CFTypeRef theResult;
+	Boolean hasKeyCode = false;
 
 	if(outKeyChar != NULL)
 	{
@@ -229,13 +233,26 @@ CopyShortcutKeyAndModifiers(CFDictionaryRef theDict,
 			CFNumberGetValue((CFNumberRef)theResult, kCFNumberCFIndexType, outModifiers);
 	}
 	
-	if(outKeyCode != NULL)
+	CFIndex keyCode = 0;
+	theResult = CFDictionaryGetValue( theDict, CFSTR("KEYCODE") );
+	if((theResult != NULL) && (CFNumberGetTypeID() == CFGetTypeID(theResult)) )
 	{
-		*outKeyCode = 0;
-		theResult = CFDictionaryGetValue( theDict, CFSTR("KEYCODE") );
-		if((theResult != NULL) && (CFNumberGetTypeID() == CFGetTypeID(theResult)) )
-			CFNumberGetValue((CFNumberRef)theResult, kCFNumberCFIndexType, outKeyCode);
+		CFNumberGetValue((CFNumberRef)theResult, kCFNumberCFIndexType, &keyCode);
+		hasKeyCode = (keyCode >= 0);
+		if(keyCode == 0)
+		{
+			//The editor's Assign button with no key pressed stores key code 0 with an empty KEYCHAR.
+			//That record is no key: a real A key press stores its character.
+			theResult = CFDictionaryGetValue( theDict, CFSTR("KEYCHAR") );
+			if((theResult != NULL) && (CFStringGetTypeID() == CFGetTypeID(theResult)) && (CFStringGetLength((CFStringRef)theResult) == 0))
+				hasKeyCode = false;
+		}
 	}
+
+	if(outKeyCode != NULL)
+		*outKeyCode = keyCode;
+
+	return hasKeyCode;
 }
 
 CFDictionaryRef
@@ -261,14 +278,15 @@ CreateShortcutKeyAndModifiersDictionary(CFStringRef inKeyChar, CFIndex inModifie
 
 //quick fetch, no array bounds check
 //caller responsible for releasing non-null *outKeyChar
-void
+//Returns true when the entry has a key, as CopyShortcutKeyAndModifiers does.
+Boolean
 FetchShortcutKeyAndModifiers(CFArrayRef inShortcutList, CFIndex inIndex,
 							CFStringRef *outKeyChar, CFIndex *outModifiers, CFIndex *outKeyCode)
 {
 	CFTypeRef theItem = CFArrayGetValueAtIndex(inShortcutList, inIndex);
 	if( (theItem != NULL) && (CFGetTypeID(theItem) == CFDictionaryGetTypeID()) )
 	{
-		CopyShortcutKeyAndModifiers((CFDictionaryRef)theItem, outKeyChar, outModifiers, outKeyCode);
+		return CopyShortcutKeyAndModifiers((CFDictionaryRef)theItem, outKeyChar, outModifiers, outKeyCode);
 	}
 	else
 	{
@@ -281,6 +299,7 @@ FetchShortcutKeyAndModifiers(CFArrayRef inShortcutList, CFIndex inIndex,
 		if(outKeyCode != NULL)
 			*outKeyCode = 0;
 	}
+	return false;
 }
 
 

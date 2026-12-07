@@ -604,9 +604,10 @@ CFStringRef CopyCurrentTextSelectionWithAccessibility()
 
 	if( CFGetTypeID(resultRef) == CFDictionaryGetTypeID() )
 	{
-		CopyShortcutKeyAndModifiers( (CFDictionaryRef)(CFPropertyListRef)resultRef, NULL, &hotKeyModifiers, &hotKeyCode);
+		// Key code 0 is the A key, so "no key" comes from CopyShortcutKeyAndModifiers, not from the value.
+		Boolean hasKey = CopyShortcutKeyAndModifiers( (CFDictionaryRef)(CFPropertyListRef)resultRef, NULL, &hotKeyModifiers, &hotKeyCode);
 		
-		if(hotKeyCode != 0)
+		if(hasKey)
 		{
 			err = RegisterEventHotKey(
 						(UInt32)hotKeyCode,
@@ -650,8 +651,9 @@ CFStringRef CopyCurrentTextSelectionWithAccessibility()
 	UInt32 theCount = (UInt32)CFArrayGetCount(mShortcutList);
 	for(UInt32 i = 0; i < theCount; i++)
 	{
-		FetchShortcutKeyAndModifiers(mShortcutList, i, NULL, &hotKeyModifiers, &hotKeyCode);
-		if(hotKeyCode != 0)
+		// Key code 0 is the A key, so presence is reported apart from the value.
+		Boolean hasKey = FetchShortcutKeyAndModifiers(mShortcutList, i, NULL, &hotKeyModifiers, &hotKeyCode);
+		if(hasKey)
 		{
 			shortcutRef = NULL;
 			myShortcutID.id = i;

@@ -41,7 +41,7 @@ Boolean HasConflictForHotKey(CFArrayRef inShortcutList,
 					CFStringRef inSubmenuPath,
 					CFStringRef inMenuItemName );
 
-void CopyShortcutKeyAndModifiers(
+Boolean CopyShortcutKeyAndModifiers(
 			CFDictionaryRef theDict,
 			CFStringRef *outKeyChar,
 			CFIndex *outModifiers,
@@ -52,7 +52,7 @@ CFDictionaryRef CreateShortcutKeyAndModifiersDictionary(
 			CFIndex inModifiers,
 			CFIndex inKeyCode);
 
-void FetchShortcutKeyAndModifiers(
+Boolean FetchShortcutKeyAndModifiers(
 			CFArrayRef inShortcutList,
 			CFIndex inIndex,
 			CFStringRef *outKeyChar,
