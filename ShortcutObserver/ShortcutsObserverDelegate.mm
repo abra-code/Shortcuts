@@ -53,7 +53,8 @@ ContextScriptInfo *
 FindContextProviders(CFBundleRef inBundleRef, CFStringRef inSubfolder)
 {
 	ContextScriptInfo *outProviderChain = NULL;
-	CFObj<CFArrayRef> contextScripts = CFBundleCopyResourceURLsOfType( inBundleRef, NULL/*CFSTR("scpt")*/, inSubfolder );
+	//compiled scripts only: any other file in these folders is not a context provider and must not be run
+	CFObj<CFArrayRef> contextScripts = CFBundleCopyResourceURLsOfType( inBundleRef, CFSTR("scpt"), inSubfolder );
 	if(contextScripts != NULL)
 	{
 		CFStringRef oneName = NULL;

@@ -28,6 +28,11 @@ ShowBezelWindow(NSString *inText, NSURL *inObserverURL, NSString *inImageName, N
 	if( (inImageName == nil) || (inText == nil) )
 		return;
 
+	//the name comes from the BEZEL_IMAGE preference, which any process of the user can write:
+	//only a plain file name may be looked up, never a path out of the bundle's image folder
+	if( ([inImageName length] == 0) || [inImageName containsString:@"/"] || [inImageName hasPrefix:@"."] )
+		return;
+
 	NSBundle *appBundle = nil;
 	if(inObserverURL == nil)
 		appBundle = [NSBundle mainBundle];

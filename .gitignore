@@ -2,3 +2,4 @@ xcuserdata/
 build/
 Shortcuts-distribution.xcconfig
 .DS_Store
+Private/
