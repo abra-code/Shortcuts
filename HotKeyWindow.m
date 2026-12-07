@@ -9,6 +9,10 @@
 Boolean HasSystemHotKeyConflictForHotKey(CFArrayRef systemHotKeyArray, CFIndex inCarbonModifiers, CFIndex inKeyCode);
 Boolean HasServicesHotKeyConflictForHotKey(CFArrayRef servicesHotKeyArray, CFIndex inCarbonModifiers, CFStringRef inKeyString);
 
+//The modifier keys a recorded shortcut keeps. Caps Lock is a state, not part of a shortcut:
+//recorded with it, a hot key would work only while Caps Lock is on.
+static const NSUInteger kRecordedModifierFlags = NSCommandKeyMask | NSShiftKeyMask | NSAlternateKeyMask | NSControlKeyMask;
+
 const UniChar kCmdGlyph = 0x2318;
 const UniChar kOptionGlyph = 0x2325;
 const UniChar kControlGlyph = 0x005E;
@@ -157,9 +161,6 @@ KeyCodeAndGlyph kSpecialGlyph[] =
     if((modifiers & NSShiftKeyMask) != 0)
 		outModifiers |= shiftKey;	
 
-    if((modifiers & NSAlphaShiftKeyMask) != 0)
-		outModifiers |= alphaLock;
-
     if((modifiers & NSAlternateKeyMask) != 0)
 		outModifiers |= optionKey;
 
@@ -223,7 +224,7 @@ KeyCodeAndGlyph kSpecialGlyph[] =
 - (void)keyDown:(NSEvent *)theEvent
 {
 	keyCode = (CFIndex)[theEvent keyCode];
-	modifiers = [theEvent modifierFlags];
+	modifiers = [theEvent modifierFlags] & kRecordedModifierFlags;
     
 	self.keyString = [self getSpecialKeyString:keyCode];
 
@@ -240,7 +241,7 @@ KeyCodeAndGlyph kSpecialGlyph[] =
 - (BOOL)performKeyEquivalent:(NSEvent *)theEvent
 {
 	keyCode = (CFIndex)[theEvent keyCode];
-	modifiers = [theEvent modifierFlags];
+	modifiers = [theEvent modifierFlags] & kRecordedModifierFlags;
 
     self.keyString = [self getSpecialKeyString:keyCode];
 

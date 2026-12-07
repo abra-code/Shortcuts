@@ -9,6 +9,10 @@
 
 #include <CoreFoundation/CoreFoundation.h>
 
+//The modifiers a hot key may use: cmdKey | shiftKey | optionKey | controlKey (Carbon Events.h).
+//alphaLock (Caps Lock, 0x0400) is left out: it is a state, not part of a shortcut.
+#define kShortcutModifierMask 0x1B00
+
 #ifdef __cplusplus
 extern "C" {
 #endif

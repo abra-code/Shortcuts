@@ -8,6 +8,9 @@
  */
 
 #include "ShortcutList.h"
+#include <Carbon/Carbon.h>
+
+_Static_assert(kShortcutModifierMask == (cmdKey | shiftKey | optionKey | controlKey), "kShortcutModifierMask must match the Carbon modifier bits");
 
 CFMutableArrayRef
 CreateShortcutList(void)
@@ -135,7 +138,6 @@ HasConflictForHotKey(CFArrayRef inShortcutList,
 	CFIndex	theCount = CFArrayGetCount(inShortcutList);
 	CFIndex i;
 	Boolean hasConflict = false;
-	CFNumberRef modifiers = CFNumberCreate(kCFAllocatorDefault, kCFNumberCFIndexType, &inModifiers);
 	CFNumberRef keyCode = CFNumberCreate(kCFAllocatorDefault, kCFNumberCFIndexType, &inKeyCode);
 
 	for(i = 0; i < theCount; i++)
@@ -153,9 +155,14 @@ HasConflictForHotKey(CFArrayRef inShortcutList,
 			if(foundMatch)
 			{
 				foundMatch = false;
+				//compared without Caps Lock, which an older recorder could store
 				theResult = CFDictionaryGetValue( theDict, CFSTR("MODIFIERS") );
-				if( theResult != NULL )
-					foundMatch = CFEqual( (CFNumberRef)theResult, modifiers );
+				if( (theResult != NULL) && (CFNumberGetTypeID() == CFGetTypeID(theResult)) )
+				{
+					CFIndex storedModifiers = 0;
+					CFNumberGetValue((CFNumberRef)theResult, kCFNumberCFIndexType, &storedModifiers);
+					foundMatch = ((storedModifiers & kShortcutModifierMask) == (inModifiers & kShortcutModifierMask));
+				}
 				
 				if( foundMatch ) //a true match is found, check who's asking
 				{
@@ -197,7 +204,6 @@ HasConflictForHotKey(CFArrayRef inShortcutList,
 		}
 	}
 
-	CFRelease(modifiers);
 	CFRelease(keyCode);
 
 	return hasConflict;
@@ -231,6 +237,9 @@ CopyShortcutKeyAndModifiers(CFDictionaryRef theDict,
 		theResult = CFDictionaryGetValue( theDict, CFSTR("MODIFIERS") );
 		if((theResult != NULL) && (CFNumberGetTypeID() == CFGetTypeID(theResult)) )
 			CFNumberGetValue((CFNumberRef)theResult, kCFNumberCFIndexType, outModifiers);
+		//Caps Lock recorded by an older recorder is dropped: registered with it, a hot key
+		//would work only while Caps Lock is on.
+		*outModifiers &= kShortcutModifierMask;
 	}
 	
 	CFIndex keyCode = 0;
