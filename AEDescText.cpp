@@ -53,20 +53,21 @@ CreateCFStringFromAEDesc(const AEDesc *inDesc)
 		AEGetDescData( inDesc, &outString, sizeof(CFStringRef) );
 		//CFString ownership is passed to us, no need to retain
 	}
-	if( inDesc->descriptorType == typeUnicodeText )
+	else if( inDesc->descriptorType == typeUnicodeText )
 	{
         UniChar *newBuffer = (UniChar *)calloc(byteCount, 1);
 		if(newBuffer != NULL)
 		{
 			if( AEGetDescData( inDesc, newBuffer, byteCount ) == noErr)
 			{
+				const UniChar *textStart = newBuffer;
 				if( ((byteCount/sizeof(UniChar)) > 0) && (newBuffer[0] == 0xFEFF) )
 				{
-					newBuffer++;
+					textStart++;
 					byteCount -= sizeof(UniChar);
 				}
-				outString = CFStringCreateWithCharacters(kCFAllocatorDefault, newBuffer, byteCount/sizeof(UniChar) );
-			}	
+				outString = CFStringCreateWithCharacters(kCFAllocatorDefault, textStart, byteCount/sizeof(UniChar) );
+			}
 			free(newBuffer);
 		}
 	}
@@ -96,13 +97,14 @@ CreateCFStringFromAEDesc(const AEDesc *inDesc)
 				{
 					if( AEGetDescData( &textDesc, newBuffer, byteCount ) == noErr)
 					{
+						const UniChar *textStart = newBuffer;
 						if( ((byteCount/sizeof(UniChar)) > 0) && (newBuffer[0] == 0xFEFF) )
 						{
-							newBuffer++;
+							textStart++;
 							byteCount -= sizeof(UniChar);
 						}
-						outString = CFStringCreateWithCharacters(kCFAllocatorDefault, newBuffer, byteCount/sizeof(UniChar) );
-					}	
+						outString = CFStringCreateWithCharacters(kCFAllocatorDefault, textStart, byteCount/sizeof(UniChar) );
+					}
 					free(newBuffer);
 				}
 			}

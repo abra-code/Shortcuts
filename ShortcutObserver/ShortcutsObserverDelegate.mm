@@ -443,11 +443,12 @@ CFStringRef CopyCurrentTextSelectionWithAccessibility()
 	if(error != kAXErrorSuccess)
 		return nil;
 
-	AXValueRef selectedTextValue = nullptr;
-	error = AXUIElementCopyAttributeValue(focusedElement, kAXSelectedTextAttribute, (CFTypeRef *)&selectedTextValue);
-	if (error == kAXErrorSuccess)
+	CFObj<CFTypeRef> selectedTextValue;
+	error = AXUIElementCopyAttributeValue(focusedElement, kAXSelectedTextAttribute, &selectedTextValue);
+	//the focused application builds this value: accept it only when it really is a string
+	if ((error == kAXErrorSuccess) && (selectedTextValue != nullptr) && (CFGetTypeID(selectedTextValue) == CFStringGetTypeID()))
 	{
-		return (CFStringRef)selectedTextValue;
+		return (CFStringRef)selectedTextValue.Detach();
 	}
 	return nil;
 }
@@ -1146,6 +1147,11 @@ Cleanup:
 	@catch (NSException *localException)
 	{
 		NSLog(@"ShortcutsObserverDelegate received exception: %@", localException);
+		//reset the "currently showing" state, or every later request would return at the top
+		mCMItemsMenu = NULL;
+		if(mContextDesc.dataHandle != NULL)
+			AEDisposeDesc(&mContextDesc);
+		AEInitializeDescInline(&mContextDesc);
 	}
 }
 
@@ -1535,7 +1541,10 @@ Cleanup:
 	int aeItemIndex = 1;
 	for (NSUInteger i = 0; i < count; i++)
 	{
-		NSString *aFile = [inFileNames objectAtIndex:i];
+		id fileItem = [inFileNames objectAtIndex:i];
+		if(![fileItem isKindOfClass:[NSString class]])
+			continue; //the Services caller supplies this list: skip anything that is not a path string
+		NSString *aFile = (NSString *)fileItem;
 		FSRef oneRef;
 		memset(&oneRef, 0, sizeof(oneRef));
 		BOOL isOK = [self getFSRefFromPath:aFile toRef: &oneRef];

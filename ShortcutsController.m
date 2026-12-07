@@ -1293,7 +1293,9 @@ static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 	}
 
 	NSString *upperKey = NULL;
-	if([theKey length] == 1)
+	if(![theKey isKindOfClass:[NSString class]])
+		upperKey = @""; //a stored shortcut without a key character: show the modifiers only
+	else if([theKey length] == 1)
 		upperKey = [theKey uppercaseString];
 	else
 		upperKey = theKey;

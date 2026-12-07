@@ -103,6 +103,7 @@ CreateFinderContext(const ProcessSerialNumber *inProcessSN, AEDesc *outContext)
 
 	
 	err = AEPutParamDesc(&appleEvent, keyDirectObject, &selObject);
+	AEDisposeDesc(&selObject);//the event holds its own copy
 	if(noErr != err)
 	{
 #if _DEBUG_
@@ -137,18 +138,19 @@ CreateFinderContext(const ProcessSerialNumber *inProcessSN, AEDesc *outContext)
 				err = AECountItems(&theObjList, &itemsCount);
 				if( (err == noErr) && (itemsCount > 0) )
 				{
-					AEDesc oneItem;
-					AEDesc aliasDesc;
 					SInt32 i;
 					err = AECreateList(NULL, 0, false, outContext);
 					for(i = 1; i <= itemsCount; i++)
 					{
+						AEDesc oneItem = {typeNull, NULL};
+						AEDesc aliasDesc = {typeNull, NULL};
 						AEKeyword theKeyword;
 						err = AEGetNthDesc(&theObjList, i, typeWildCard, &theKeyword, &oneItem);
 						if(err == noErr)
 						{
 							err = GetFinderObjectAsAlias(&appAddress, &oneItem, &aliasDesc);
-							if(err == noErr)
+							AEDisposeDesc(&oneItem);
+							if( (err == noErr) && (aliasDesc.descriptorType != typeNull) )
 							{
 								err = AEPutDesc (outContext, 0, &aliasDesc);
 								AEDisposeDesc(&aliasDesc);
@@ -173,7 +175,7 @@ CreateFinderContext(const ProcessSerialNumber *inProcessSN, AEDesc *outContext)
 #if _DEBUG_
 					printf("Shortcut Observer->CreateFinderContext. AECountItems returned error = %d or 0 items, trying insert location\n", (int)err);
 #endif			
-					AEDesc aliasDesc;
+					AEDesc aliasDesc = {typeNull, NULL};
 					err = GetFinderInsertionLocationAsAliasDesc(&appAddress, &aliasDesc);
 					if(err == noErr)
 					{
@@ -196,6 +198,7 @@ CreateFinderContext(const ProcessSerialNumber *inProcessSN, AEDesc *outContext)
 				printf("Shortcut Observer->CreateFinderContext. AEGetParamDesc with keyDirectObject, typeAEList returned error = %d or not typeAEList\n", (int)err);
 #endif
 			}
+			AEDisposeDesc(&theObjList);
 		}
 		else
 		{

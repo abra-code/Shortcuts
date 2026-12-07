@@ -83,7 +83,15 @@ LoadPlugin(CFURLRef inPluginURLRef)
 	//indeed it is a CM plugin interface
 	if(interface == NULL)
 	{
-		printf("\nLoadPlugin: Failed to find CM plugin interface.\n"); 
+		printf("\nLoadPlugin: Failed to find CM plugin interface.\n");
+	}
+	else if( (*interface == NULL) ||
+			((*interface)->ExamineContext == NULL) ||
+			((*interface)->HandleSelection == NULL) ||
+			((*interface)->PostMenuCleanup == NULL) )
+	{//the host calls these three without further checks
+		printf("\nLoadPlugin: CM plugin interface lacks a required function. Not using it.\n");
+		interface = NULL;
 	}
 
 
@@ -119,6 +127,8 @@ LoadedPlugin*
 AddLoadedPluginToChain(LoadedPlugin* inLoadedPluginChain, CFURLRef inPluginURLRef, ContextualMenuInterfaceStruct **inInterface)
 {
 	LoadedPlugin *newHead = malloc(sizeof(LoadedPlugin));
+	if(newHead == NULL)
+		return inLoadedPluginChain;
 	newHead->pluginURL = inPluginURLRef;
 	CFRetain(newHead->pluginURL);
 	newHead->interface = inInterface;

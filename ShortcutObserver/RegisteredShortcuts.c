@@ -13,6 +13,8 @@ RegisteredShortcut*
 AddRegisteredShortcutToChain(RegisteredShortcut* inChain, EventHotKeyRef inHotKeyRef)
 {
 	RegisteredShortcut *newHead = malloc(sizeof(RegisteredShortcut));
+	if(newHead == NULL)
+		return inChain;
 	newHead->hotKey = inHotKeyRef;
 	newHead->prevShortcut = inChain;//attach the tail
 	return newHead;//now the new item is the head

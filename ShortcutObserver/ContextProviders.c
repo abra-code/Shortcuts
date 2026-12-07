@@ -13,6 +13,8 @@ ContextScriptInfo*
 AddScriptToChain( ContextScriptInfo* inChain, CFStringRef inName, const FSRef *inFileRef )
 {
 	ContextScriptInfo *newHead = malloc(sizeof(ContextScriptInfo));
+	if(newHead == NULL)
+		return inChain;
 	newHead->name = inName;
 	newHead->fileRef = *inFileRef;
 	newHead->scriptRef = kOSANullScript;//initially do not do not load the script, only when needed
