@@ -364,8 +364,8 @@ LoadMutableShortcutListFromPrefs(CFStringRef inPrefsIdentifier, CFStringRef inKe
 		if( CFGetTypeID(resultRef) == CFArrayGetTypeID() )
 		{//we need a mutable copy of this array
 			outList = CFArrayCreateMutableCopy(kCFAllocatorDefault, 0, (CFArrayRef)resultRef);
-			CFRelease(resultRef);
 		}
+		CFRelease(resultRef);
 	}
 	
 	if(outList == NULL)
@@ -389,7 +389,9 @@ LoadShortcutsFromPrefs(CFStringRef inPrefsIdentifier, CFStringRef inKey)
 	if(resultRef != NULL)
 	{
 		if( CFGetTypeID(resultRef) == CFArrayGetTypeID() )
-			outList = (CFArrayRef)resultRef;
+			outList = (CFArrayRef)resultRef;//the caller releases it
+		else
+			CFRelease(resultRef);
 	}
 	
 	if(outList == NULL)

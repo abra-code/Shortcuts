@@ -80,7 +80,10 @@ CreateItemURLArrayForDirectory(FSRef *folderRef, FolderItemsMatchOptions inOptio
 							addItem = false;
 							CFStringRef ext = CFURLCopyPathExtension(oneURL);
 							if(ext != NULL)
+							{
 								addItem = (kCFCompareEqualTo == CFStringCompare(inExtensionToMatch, ext, kCFCompareCaseInsensitive));
+								CFRelease(ext);
+							}
 						}
 
 						if(addItem)
@@ -135,6 +138,7 @@ IsPluginLoadable(CFURLRef inPluginURL)
 			}
 			CFRelease(availableArchitectures);
 		}
+		CFRelease(pluginBundle);
 	}
 	return isLoadable;
 }

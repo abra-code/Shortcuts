@@ -22,7 +22,8 @@ typedef struct ContextScriptInfo
 	struct ContextScriptInfo *prevScript;
 } ContextScriptInfo;
 
-ContextScriptInfo* AddScriptToChain( ContextScriptInfo* inChain, CFStringRef inName, const FSRef *inFileRef );
+//takes inName in every case: the chain releases it, or it is released here when the add fails
+ContextScriptInfo* AddScriptToChain( ContextScriptInfo* inChain, CFStringRef CF_CONSUMED inName, const FSRef *inFileRef );
 void ReleaseScriptChain(ComponentInstance inOSAComponent, ContextScriptInfo* inChain);
 ContextScriptInfo* FindScriptByName(ContextScriptInfo* inChain, CFStringRef inName);
 

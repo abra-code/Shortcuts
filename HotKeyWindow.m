@@ -439,8 +439,6 @@ HasServicesHotKeyConflictForHotKey(CFArrayRef servicesHotKeyArray, CFIndex inCar
 {
 	if( (servicesHotKeyArray == NULL) || (inKeyString == NULL) )
 		return FALSE;
-
-	CFShow(servicesHotKeyArray);
 	
 	CFIndex inMenuModifiers = kMenuNoCommandModifier;
     if( (inCarbonModifiers & cmdKey) != 0 )

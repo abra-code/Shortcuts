@@ -135,6 +135,10 @@ static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 	{//no prefs yet, this is probably the first launch so update the services list to include ShortcutObserver
 		NSUpdateDynamicServices();//Apple docs say it does not work for running apps - so Finder would not get a refresh?
 	}
+	else
+	{
+		CFRelease(resultRef);
+	}
 
 	NSString *longString = @"<none>";
 	NSString *shortString = @"";
@@ -155,6 +159,10 @@ static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 			shortString = [ShortcutsController getShortHotKeyString:(__bridge NSString *)keyChar withModifiers:cocoaModifiers];
 			CFRelease(keyChar);
 		}
+	}
+	else if(resultRef != NULL)
+	{//a value of the wrong type counts as no shortcut
+		CFRelease(resultRef);
 	}
 
 	[mContextMenuLongHotKey setStringValue: longString];
@@ -265,10 +273,9 @@ static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 	mChosenItemInfo = NULL;
 	
     NSDictionary *menuItemInfo = menuItem.representedObject;
-    mChosenItemInfo = (CFDictionaryRef)CFBridgingRetain(menuItemInfo);
+    mChosenItemInfo = (CFDictionaryRef)CFBridgingRetain(menuItemInfo);//the one reference mChosenItemInfo owns
 	if(mChosenItemInfo != NULL)
 	{
-		CFRetain(mChosenItemInfo);
 		[self showHotKeyDialogForMenuItem];
 	}
 }
@@ -487,9 +494,18 @@ static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 	{
 		// Get nth item in the list
 		AEDesc oneItem;
+		AEInitializeDescInline(&oneItem);
 		AEKeyword theKeyword;
 		err = AEGetNthDesc(inMenuItemsList, i, typeWildCard, &theKeyword, &oneItem);
-		if((err == noErr) && AECheckIsRecord (&oneItem))
+		if(err != noErr)
+			continue;
+
+		if( !AECheckIsRecord(&oneItem) )
+		{
+			AEDisposeDesc(&oneItem);
+			continue;
+		}
+
 		{
 			oneMenuName = NULL;
 			oneCommandID = 0;
@@ -617,8 +633,10 @@ static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 							CFDictionarySetValue(theDict, CFSTR("PREFERS_TEXT_CONTEXT"), inPrefersText ? kCFBooleanTrue : kCFBooleanFalse );
                             menuItem.representedObject = CFBridgingRelease(theDict);
 						}
-						CFRelease(submenuPathStr);
-						CFRelease(currentPluginName);
+						if(submenuPathStr != NULL)
+							CFRelease(submenuPathStr);
+						if(currentPluginName != NULL)
+							CFRelease(currentPluginName);
 					}
 				}
 				if(oneMenuName != NULL)
@@ -939,6 +957,11 @@ static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 		else
 			[mHotKeyDialog resetHotKey];
 	}
+	else
+	{//a value of the wrong type counts as no shortcut
+		CFRelease(resultRef);
+		[mHotKeyDialog resetHotKey];
+	}
 
 	mActiveHotKeyDialog = kHotKeyDialog_ForContextMenu;
     [NSApp beginSheet: mHotKeyDialog
@@ -1135,9 +1158,9 @@ static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 	if((theResult != NULL) && (CFBooleanGetTypeID() == CFGetTypeID(theResult)) )
 		pefersTextContext = CFBooleanGetValue(theResult);
 
+	//newKeyChar belongs to the caller, which releases it after this returns
 	if(submenuPath == NULL)
 	{
-		CFRelease(newKeyChar);
 		if(currentPluginName != NULL)
 			CFRelease(currentPluginName);
 		return;
@@ -1145,14 +1168,12 @@ static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 
 	if(currentPluginName == NULL)
 	{
-		CFRelease(newKeyChar);
 		CFRelease(submenuPath);
 		return;
 	}
 
 	if(itemName == NULL)
 	{
-		CFRelease(newKeyChar);
 		CFRelease(submenuPath);
 		CFRelease(currentPluginName);
 		return;
@@ -1326,7 +1347,8 @@ static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 	else
 		upperKey = inKeyChar;
 
-	[displayString appendString: upperKey];
+	if(upperKey != nil)//appendString: raises on nil
+		[displayString appendString: upperKey];
 
 	return displayString;	
 }

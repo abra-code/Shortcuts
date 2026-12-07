@@ -71,9 +71,13 @@ FindContextProviders(CFBundleRef inBundleRef, CFStringRef inSubfolder)
 				Boolean isFileRefValid = CFURLGetFSRef(oneURL, &fileRef);
 
 				CFObj<CFURLRef> newURL = CFURLCreateCopyDeletingPathExtension( kCFAllocatorDefault, oneURL );
+				if(newURL == NULL)
+					continue;
 				oneName = CFURLCopyLastPathComponent(newURL);
 				if(isFileRefValid)
-					outProviderChain = AddScriptToChain( outProviderChain, oneName, &fileRef );
+					outProviderChain = AddScriptToChain( outProviderChain, oneName, &fileRef );//takes oneName
+				else if(oneName != NULL)
+					CFRelease(oneName);
 			}
 		}
 	}
@@ -1280,7 +1284,12 @@ Cleanup:
 		if(err != noErr)
 			continue;
 
-		if( AECheckIsRecord(&oneItem) )
+		if( !AECheckIsRecord(&oneItem) )
+		{
+			AEDisposeDesc(&oneItem);
+			continue;
+		}
+
 		{
 			oneCommandID = 0;
 			oneMenuAttribs = 0;

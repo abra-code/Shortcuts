@@ -10,11 +10,15 @@
 #include "ContextProviders.h"
 
 ContextScriptInfo*
-AddScriptToChain( ContextScriptInfo* inChain, CFStringRef inName, const FSRef *inFileRef )
+AddScriptToChain( ContextScriptInfo* inChain, CFStringRef CF_CONSUMED inName, const FSRef *inFileRef )
 {
 	ContextScriptInfo *newHead = malloc(sizeof(ContextScriptInfo));
 	if(newHead == NULL)
+	{//the chain takes inName in every case, so a failed add releases it
+		if(inName != NULL)
+			CFRelease(inName);
 		return inChain;
+	}
 	newHead->name = inName;
 	newHead->fileRef = *inFileRef;
 	newHead->scriptRef = kOSANullScript;//initially do not do not load the script, only when needed
