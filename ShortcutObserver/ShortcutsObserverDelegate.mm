@@ -452,6 +452,18 @@ static BOOL IsFinderProcess(const ProcessSerialNumber *inPSN)
 	return [app.bundleIdentifier isEqualToString:@"com.apple.finder"];
 }
 
+//Selected text that is empty or only white space is no selection: a text view with a caret
+//and nothing selected reports an empty string, and taking that as the context would hide
+//the file commands for the front document
+static inline
+bool IsBlankText(NSString *inText)
+{
+	if(inText == nil)
+		return true;
+	NSString *trimmed = [inText stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+	return (trimmed.length == 0);
+}
+
 static inline
 CFStringRef CopyCurrentTextSelectionWithAccessibility()
 {
@@ -464,7 +476,8 @@ CFStringRef CopyCurrentTextSelectionWithAccessibility()
 	CFObj<CFTypeRef> selectedTextValue;
 	error = AXUIElementCopyAttributeValue(focusedElement, kAXSelectedTextAttribute, &selectedTextValue);
 	//the focused application builds this value: accept it only when it really is a string
-	if ((error == kAXErrorSuccess) && (selectedTextValue != nullptr) && (CFGetTypeID(selectedTextValue) == CFStringGetTypeID()))
+	if ((error == kAXErrorSuccess) && (selectedTextValue != nullptr) && (CFGetTypeID(selectedTextValue) == CFStringGetTypeID())
+		&& !IsBlankText((__bridge NSString *)(CFStringRef)selectedTextValue.Get()))
 	{
 		return (CFStringRef)selectedTextValue.Detach();
 	}
@@ -1102,7 +1115,8 @@ Cleanup:
 				if(bestType != NULL)
 				{
 					NSString *selectionString = [pboard stringForType:NSPasteboardTypeString];
-					err = CreateUniTextDescFromCFString((__bridge CFStringRef)selectionString, &mContextDesc);
+					if(!IsBlankText(selectionString))//blank text is no text: fall through to file names
+						err = CreateUniTextDescFromCFString((__bridge CFStringRef)selectionString, &mContextDesc);
 				}
 			}
 
@@ -1125,7 +1139,8 @@ Cleanup:
 					if(bestType != NULL)
 					{
 						NSString *selectionString = [pboard stringForType:NSPasteboardTypeString];
-						err = CreateUniTextDescFromCFString((__bridge CFStringRef)selectionString, &mContextDesc);
+						if(!IsBlankText(selectionString))
+							err = CreateUniTextDescFromCFString((__bridge CFStringRef)selectionString, &mContextDesc);
 					}
 				}
 			}
