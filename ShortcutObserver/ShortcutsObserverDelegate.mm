@@ -119,7 +119,9 @@ FindPlugin(CFArrayRef pluginList, CFStringRef inPluginName)
 
 CFDataRef ShortcutObserverListenerProc(CFMessagePortRef local, SInt32 msgid, CFDataRef inData, void *info);
 
-void
+// Returns false when the port cannot be made: most often another process already holds the
+// name, and shortcut changes made in Shortcuts then apply only after the Observer restarts.
+static Boolean
 InstallMessageListenerPort()
 {
 	CFMessagePortRef    localPort = NULL;
@@ -131,15 +133,17 @@ InstallMessageListenerPort()
    localPort = CFMessagePortCreateLocal(kCFAllocatorDefault, portName, ShortcutObserverListenerProc, &messagePortContext, NULL);
 	//no need to release the localPort, it will be present always
 	if(localPort == NULL)
-		return;
+		return false;
 
     runLoopSource = CFMessagePortCreateRunLoopSource(kCFAllocatorDefault, localPort, 0);
 	if(runLoopSource == NULL)
-		return;
+		return false;
 
     runLoopRef = CFRunLoopGetCurrent();
     
     CFRunLoopAddSource(runLoopRef, runLoopSource, kCFRunLoopDefaultMode);
+	CFRelease(runLoopSource); // the run loop keeps its own reference
+	return true;
 }
 
 CFDataRef
@@ -573,7 +577,19 @@ CFStringRef CopyCurrentTextSelectionWithAccessibility()
 	[observerApp setServicesProvider:self];
 
 // install listener - needed for prefs refresh when main "Shortcuts" app modified the prefs
-	InstallMessageListenerPort();
+	Boolean portInstalled = InstallMessageListenerPort();
+	if(!portInstalled)
+	{
+		// Said once per run: without the port the Observer keeps the shortcuts it loaded at launch,
+		// and a process holding the port's name receives the main app's "shortcuts changed" message.
+		// A notice drawn by the system, not an NSAlert: a modal session here would stall the menu
+		// hotkey and the bezel timers, which run in the default run loop mode, for as long as it is up.
+		NSLog(@"ShortcutObserver could not open its message port: another process may be holding its name. Shortcut changes take effect only after ShortcutObserver is restarted.");
+		CFUserNotificationDisplayNotice(0, kCFUserNotificationCautionAlertLevel, NULL, NULL, NULL,
+			CFSTR("ShortcutObserver could not open its message port"),
+			CFSTR("Another process may be holding its name. The shortcuts loaded at launch keep working, but changes made in Shortcuts take effect only after ShortcutObserver is restarted (log out and back in, or click Stop and then Start in Shortcuts)."),
+			NULL);
+	}
 
 // just prime the pump on start - call Accessibility API to get the user
 // to accept the system dialog and go to preferences to allow Shortcuts Observer
@@ -665,6 +681,11 @@ CFStringRef CopyCurrentTextSelectionWithAccessibility()
 
 	EventTargetRef appTarget = GetApplicationEventTarget();
 
+	// A cap on registered hotkeys, so a damaged or hostile table in the preferences cannot take
+	// every key combination away from other applications. Far above any hand-made list.
+	const UInt32 kMaxRegisteredShortcuts = 256;
+	UInt32 registeredCount = 0;
+
 	UInt32 theCount = (UInt32)CFArrayGetCount(mShortcutList);
 	for(UInt32 i = 0; i < theCount; i++)
 	{
@@ -672,6 +693,12 @@ CFStringRef CopyCurrentTextSelectionWithAccessibility()
 		Boolean hasKey = FetchShortcutKeyAndModifiers(mShortcutList, i, NULL, &hotKeyModifiers, &hotKeyCode);
 		if(hasKey)
 		{
+			if(registeredCount >= kMaxRegisteredShortcuts)
+			{
+				NSLog(@"ShortcutObserver registers at most %u shortcut keys; the shortcuts after the %uth one with a key are ignored.", (unsigned)kMaxRegisteredShortcuts, (unsigned)kMaxRegisteredShortcuts);
+				break;
+			}
+			registeredCount++;
 			shortcutRef = NULL;
 			myShortcutID.id = i;
 			err = RegisterEventHotKey(
