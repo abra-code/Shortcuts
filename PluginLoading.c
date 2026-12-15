@@ -39,9 +39,19 @@ static HostSigningPolicy sHostSigningPolicy = kHostSigningPolicy_Unknown;
 static SecRequirementRef sDeveloperIDRequirement = NULL;//kept for the lifetime of the process
 static SecRequirementRef sNotarizedDeveloperIDRequirement = NULL;//kept for the lifetime of the process
 
+//hands a failure reason back to a caller that asked for one; the first reason wins
 static void
-LogPluginRefusal(CFURLRef inPluginURLRef, const char *inReason, OSStatus inStatus)
+SetPluginFailureReason(CFStringRef *outReason, const char *inReason)
 {
+	if( (outReason != NULL) && (*outReason == NULL) )
+		*outReason = CFStringCreateWithCString(kCFAllocatorDefault, inReason, kCFStringEncodingUTF8);
+}
+
+static void
+LogPluginRefusal(CFURLRef inPluginURLRef, const char *inReason, OSStatus inStatus, CFStringRef *outReason)
+{
+	SetPluginFailureReason(outReason, inReason);
+
 	char pluginPath[PATH_MAX];
 	if( !CFURLGetFileSystemRepresentation(inPluginURLRef, true, (UInt8 *)pluginPath, sizeof(pluginPath)) )
 		strlcpy(pluginPath, "(path not representable)", sizeof(pluginPath));
@@ -107,8 +117,8 @@ InitHostSigningPolicy(void *inUnused)
 	}
 }
 
-Boolean
-IsPluginSignatureAcceptable(CFURLRef inPluginURLRef, Boolean inRequireNotarizedDeveloperID)
+static Boolean
+CheckPluginSignature(CFURLRef inPluginURLRef, Boolean inRequireNotarizedDeveloperID, CFStringRef *outReason)
 {
 	if(inPluginURLRef == NULL)
 		return false;
@@ -120,7 +130,7 @@ IsPluginSignatureAcceptable(CFURLRef inPluginURLRef, Boolean inRequireNotarizedD
 		requirement = sNotarizedDeveloperIDRequirement;
 		if( (requirement == NULL) || (sDeveloperIDRequirement == NULL) )
 		{
-			LogPluginRefusal(inPluginURLRef, "the Developer ID and notarization requirements are not available", errSecCSInternalError);
+			LogPluginRefusal(inPluginURLRef, "the Developer ID and notarization requirements are not available", errSecCSInternalError, outReason);
 			return false;
 		}
 	}
@@ -129,7 +139,7 @@ IsPluginSignatureAcceptable(CFURLRef inPluginURLRef, Boolean inRequireNotarizedD
 	OSStatus status = SecStaticCodeCreateWithPath(inPluginURLRef, kSecCSDefaultFlags, &pluginCode);
 	if( (status != errSecSuccess) || (pluginCode == NULL) )
 	{
-		LogPluginRefusal(inPluginURLRef, "its code could not be opened", status);
+		LogPluginRefusal(inPluginURLRef, "its code could not be opened", status, outReason);
 		return false;
 	}
 
@@ -153,33 +163,45 @@ IsPluginSignatureAcceptable(CFURLRef inPluginURLRef, Boolean inRequireNotarizedD
 	CFRelease(pluginCode);
 
 	if(status == errSecCSUnsigned)
-		LogPluginRefusal(inPluginURLRef, "it is not code signed", status);
+		LogPluginRefusal(inPluginURLRef, "it is not code signed", status, outReason);
 	else if( (status == errSecCSReqFailed) && (developerIDStatus == errSecSuccess) )
-		LogPluginRefusal(inPluginURLRef, "it is signed with a Developer ID but not notarized, which this signed release requires", status);
+		LogPluginRefusal(inPluginURLRef, "it is signed with a Developer ID but not notarized, which this signed release requires", status, outReason);
 	else if( (status == errSecCSReqFailed) && (developerIDStatus == errSecCSReqFailed) )
-		LogPluginRefusal(inPluginURLRef, "it is not signed with a Developer ID, which this signed release requires", status);
+		LogPluginRefusal(inPluginURLRef, "it is not signed with a Developer ID, which this signed release requires", status, outReason);
 	else if(status == errSecCSReqFailed)
-		LogPluginRefusal(inPluginURLRef, "its code signature does not verify", developerIDStatus);
+		LogPluginRefusal(inPluginURLRef, "its code signature does not verify", developerIDStatus, outReason);
 	else
-		LogPluginRefusal(inPluginURLRef, "its code signature does not verify", status);
+		LogPluginRefusal(inPluginURLRef, "its code signature does not verify", status, outReason);
 	return false;
 }
 
 //the admission rule: a Developer ID signed host loads only notarized, Developer ID signed plug-ins;
 //any other host loads plug-ins with any valid signature, ad hoc included
 Boolean
+IsPluginSignatureAcceptable(CFURLRef inPluginURLRef, Boolean inRequireNotarizedDeveloperID)
+{
+	return CheckPluginSignature(inPluginURLRef, inRequireNotarizedDeveloperID, NULL);
+}
+
+Boolean
 IsPluginAdmitted(CFURLRef inPluginURLRef)
+{
+	return IsPluginAdmittedWithReason(inPluginURLRef, NULL);
+}
+
+Boolean
+IsPluginAdmittedWithReason(CFURLRef inPluginURLRef, CFStringRef *outReason)
 {
 	dispatch_once_f(&sSigningPolicyOnce, NULL, InitHostSigningPolicy);
 	switch(sHostSigningPolicy)
 	{
 		case kHostSigningPolicy_DeveloperID:
-			return IsPluginSignatureAcceptable(inPluginURLRef, true);
+			return CheckPluginSignature(inPluginURLRef, true, outReason);
 		case kHostSigningPolicy_Local:
-			return IsPluginSignatureAcceptable(inPluginURLRef, false);
+			return CheckPluginSignature(inPluginURLRef, false, outReason);
 		case kHostSigningPolicy_Unknown:
 		default:
-			LogPluginRefusal(inPluginURLRef, "this application's signing state is unknown", errSecCSInternalError);
+			LogPluginRefusal(inPluginURLRef, "this application's signing state is unknown", errSecCSInternalError, outReason);
 			return false;
 	}
 }
@@ -188,13 +210,20 @@ IsPluginAdmitted(CFURLRef inPluginURLRef)
 ContextualMenuInterfaceStruct **
 LoadPlugin(CFURLRef inPluginURLRef)
 {
+	return LoadPluginWithReason(inPluginURLRef, NULL);
+}
+
+//the same, and when the plug-in is not loaded, a short reason for display (the caller releases it)
+ContextualMenuInterfaceStruct **
+LoadPluginWithReason(CFURLRef inPluginURLRef, CFStringRef *outReason)
+{
 	CFArrayRef factories = NULL;
 	CFUUIDRef factoryID = NULL;
 	IUnknownVTbl **iunknown = NULL;
 	ContextualMenuInterfaceStruct **interface = NULL;
 
 	//checked here, right before any of the plug-in's code is loaded
-	if( !IsPluginAdmitted(inPluginURLRef) )
+	if( !IsPluginAdmittedWithReason(inPluginURLRef, outReason) )
 		return NULL;
 
 	// Create a CFPlugin using the URL.
@@ -208,6 +237,7 @@ LoadPlugin(CFURLRef inPluginURLRef)
 	if(plugin == NULL)
 	{
 		printf("\nLoadPlugin: Failed to CFPlugInCreate.");
+		SetPluginFailureReason(outReason, "it could not be opened as a plug-in");
 		return NULL;
 	}
 	
@@ -216,12 +246,14 @@ LoadPlugin(CFURLRef inPluginURLRef)
 	if(factories == NULL)
 	{
 		printf("\nLoadPlugin: Failed to CFPlugInFindFactoriesForPlugInTypeInPlugIn.\n");
+		SetPluginFailureReason(outReason, "it is not a contextual menu plug-in");
 		return NULL;
 	}
 
 	if( CFArrayGetCount(factories) == 0 )
 	{
 		printf("\nLoadPlugin: CFPlugInFindFactoriesForPlugInTypeInPlugIn found 0 factories\n");
+		SetPluginFailureReason(outReason, "it is not a contextual menu plug-in");
 		CFRelease(factories);
 		return NULL;
 	}
@@ -233,6 +265,7 @@ LoadPlugin(CFURLRef inPluginURLRef)
 	if(factoryID == NULL)
 	{
 		printf("\nLoadPlugin: Failed. First factory is null\n");
+		SetPluginFailureReason(outReason, "it is not a contextual menu plug-in");
 		CFRelease(factories);
 		return NULL;
 	}
@@ -247,6 +280,7 @@ LoadPlugin(CFURLRef inPluginURLRef)
 	if (iunknown == NULL)
 	{
 		printf("\nLoadPlugin: Failed to CFPlugInInstanceCreate.\n");
+		SetPluginFailureReason(outReason, "its code could not be loaded");
 		return NULL;
 	}
 
@@ -262,6 +296,7 @@ LoadPlugin(CFURLRef inPluginURLRef)
 	if(interface == NULL)
 	{
 		printf("\nLoadPlugin: Failed to find CM plugin interface.\n");
+		SetPluginFailureReason(outReason, "it does not offer the contextual menu interface");
 	}
 	else if( (*interface == NULL) ||
 			((*interface)->ExamineContext == NULL) ||
@@ -269,6 +304,7 @@ LoadPlugin(CFURLRef inPluginURLRef)
 			((*interface)->PostMenuCleanup == NULL) )
 	{//the host calls these three without further checks
 		printf("\nLoadPlugin: CM plugin interface lacks a required function. Not using it.\n");
+		SetPluginFailureReason(outReason, "its contextual menu interface is incomplete");
 		interface = NULL;
 	}
 

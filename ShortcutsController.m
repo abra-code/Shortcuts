@@ -20,6 +20,12 @@ enum
 	kMessagePrefsChanged = 1
 };
 
+//tag of the disabled lines that say a plug-in was not loaded or offers nothing
+enum
+{
+	kPluginStatusItemTag = 0x504C5354 //PLST
+};
+
 static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 {
 	NSUInteger modifiers = 0;
@@ -356,7 +362,7 @@ static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 
 - (BOOL)validateMenuItem:(NSMenuItem*)anItem
 {
-	return TRUE;
+	return ([anItem tag] != kPluginStatusItemTag);
 }
 
 - (void)menuNeedsUpdate:(NSMenu *)menu
@@ -375,8 +381,11 @@ static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 		CFRelease(mChosenItemInfo);
 	mChosenItemInfo = NULL;
 
-	if(mPluginList == NULL)
+	if( (mPluginList == NULL) || (CFArrayGetCount(mPluginList) == 0) )
+	{
+		[self addPluginStatusItem:NSLocalizedString(@"No contextual menu plug-ins in /Library/Contextual Menu Items", @"") toMenu:menu];
 		return;
+	}
 
 	AEDesc *contextDesc = NULL;
 	if(menu == mTextItemsMenu)
@@ -405,31 +414,51 @@ static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 
 #pragma mark -
 
+//a disabled line that tells the user about a plug-in, in place of its commands
+- (void)addPluginStatusItem:(NSString *)inText toMenu:(NSMenu *)inMenu
+{
+	NSMenuItem *statusItem = [inMenu addItemWithTitle:inText action:@selector(cmMenuItemSelected:) keyEquivalent:@""];
+	[statusItem setTarget:self];
+	[statusItem setTag:kPluginStatusItemTag];//validateMenuItem: disables it
+	[statusItem setEnabled:NO];
+}
+
 - (void)buildMenu:(NSMenu *)inMenu forPlugin:(CFURLRef)inPluginURLRef withContext:(AEDesc *)contextDesc
 {
 	OSStatus err = noErr;
-	
+
 	ContextualMenuInterfaceStruct **interface = NULL;
-	
+
 	if(inPluginURLRef == NULL)
 		return;
 
+	NSString *pluginName = [[(__bridge NSURL *)inPluginURLRef lastPathComponent] stringByDeletingPathExtension];
+
 	if(mLoadedPluginChain != NULL)
 		interface = FindLoadedPlugin(mLoadedPluginChain, inPluginURLRef);
-	
+
 	if(interface == NULL)
 	{
-		interface = LoadPlugin(inPluginURLRef);
+		CFStringRef reason = NULL;
+		interface = LoadPluginWithReason(inPluginURLRef, &reason);
 		if(interface != NULL)
+		{
 			mLoadedPluginChain = AddLoadedPluginToChain(mLoadedPluginChain, inPluginURLRef, interface);
+		}
+		else
+		{
+			if(reason == NULL)
+				reason = CFStringCreateCopy(kCFAllocatorDefault, CFSTR("it could not be loaded"));
+			[self addPluginStatusItem:[NSString stringWithFormat:NSLocalizedString(@"%@ not loaded: %@", @""), pluginName, (__bridge NSString *)reason] toMenu:inMenu];
+		}
+		if(reason != NULL)
+			CFRelease(reason);
 	}
-	
+
 	if(interface == NULL)
-	{
-		printf("ShortcutController->buildMenu:forPlugin:withContext. Could not load the plugin\n");
 		return;
-	}
-	
+
+	NSInteger itemCountBefore = [inMenu numberOfItems];
 	AEDescList menuItemsList = {typeNull, NULL};
 	err = AECreateList(NULL, 0, false, &menuItemsList);
 	if(err == noErr)
@@ -450,10 +479,28 @@ static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 
 			(*interface)->PostMenuCleanup(interface);
 		}
-		
-		err = AEDisposeDesc(&menuItemsList);
+		else
+		{
+			[self addPluginStatusItem:[NSString stringWithFormat:NSLocalizedString(@"%@ loaded, but it could not examine this context (error %d)", @""), pluginName, (int)err] toMenu:inMenu];
+		}
+
+		AEDisposeDesc(&menuItemsList);
 	}
 
+	//loaded, but nothing for this context: a plug-in that has no commands set up looks the same
+	//as one with no plug-in at all unless the user is told it was loaded; separators alone are nothing
+	BOOL addedItem = NO;
+	NSInteger itemIndex;
+	for(itemIndex = itemCountBefore; itemIndex < [inMenu numberOfItems]; itemIndex++)
+	{
+		if( ![[inMenu itemAtIndex:itemIndex] isSeparatorItem] )
+		{
+			addedItem = YES;
+			break;
+		}
+	}
+	if(!addedItem)
+		[self addPluginStatusItem:[NSString stringWithFormat:NSLocalizedString(@"%@ loaded, no commands for this context", @""), pluginName] toMenu:inMenu];
 }
 
 - (OSStatus)buildMenuLevel:(NSMenu *)inMenu forPlugin:(CFURLRef)inPluginURLRef
