@@ -18,8 +18,6 @@
 		E231487107CF276100A8707E /* ShortcutList.c in Sources */ = {isa = PBXBuildFile; fileRef = E231486F07CF276100A8707E /* ShortcutList.c */; };
 		E244A6A707CB2423005CFA4F /* HotKeyWindow.m in Sources */ = {isa = PBXBuildFile; fileRef = E244A6A507CB2423005CFA4F /* HotKeyWindow.m */; };
 		E24B5B1C08498EAD00DC603E /* AEDescText.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E24B5B1B08498EAD00DC603E /* AEDescText.cpp */; };
-		E25F1560098CD940007F67DA /* minus.tiff in Resources */ = {isa = PBXBuildFile; fileRef = E25F155F098CD940007F67DA /* minus.tiff */; };
-		E25F1563098CDAD9007F67DA /* pen.tiff in Resources */ = {isa = PBXBuildFile; fileRef = E25F1562098CDAD9007F67DA /* pen.tiff */; };
 		E2872D4F084C02AA00229D60 /* StatusController.mm in Sources */ = {isa = PBXBuildFile; fileRef = E2872D4E084C02AA00229D60 /* StatusController.mm */; };
 		E2A2F07807C863380091B5C6 /* PluginLoading.c in Sources */ = {isa = PBXBuildFile; fileRef = E2A2F07607C863380091B5C6 /* PluginLoading.c */; };
 		E2A2F09907C86D6C0091B5C6 /* BuildCMPluginList.c in Sources */ = {isa = PBXBuildFile; fileRef = E2A2F09807C86D6C0091B5C6 /* BuildCMPluginList.c */; };
@@ -92,8 +90,6 @@
 		E244A6A507CB2423005CFA4F /* HotKeyWindow.m */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.objc; path = HotKeyWindow.m; sourceTree = SOURCE_ROOT; };
 		E24B5B1A08498EAD00DC603E /* AEDescText.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AEDescText.h; sourceTree = "<group>"; };
 		E24B5B1B08498EAD00DC603E /* AEDescText.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = AEDescText.cpp; sourceTree = "<group>"; };
-		E25F155F098CD940007F67DA /* minus.tiff */ = {isa = PBXFileReference; lastKnownFileType = image.tiff; path = minus.tiff; sourceTree = SOURCE_ROOT; };
-		E25F1562098CDAD9007F67DA /* pen.tiff */ = {isa = PBXFileReference; lastKnownFileType = image.tiff; path = pen.tiff; sourceTree = SOURCE_ROOT; };
 		E2872D4D084C02AA00229D60 /* StatusController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = StatusController.h; sourceTree = "<group>"; };
 		E2872D4E084C02AA00229D60 /* StatusController.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = StatusController.mm; sourceTree = "<group>"; };
 		E2A2F07507C863380091B5C6 /* PluginLoading.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PluginLoading.h; sourceTree = "<group>"; };
@@ -232,8 +228,6 @@
 				E2CC400C0F6ED57800486CCF /* Shortcuts_Info.plist */,
 				089C165CFE840E0CC02AAC07 /* InfoPlist.strings */,
 				E2D12BDC08519FF500915F17 /* Localizable.strings */,
-				E25F155F098CD940007F67DA /* minus.tiff */,
-				E25F1562098CDAD9007F67DA /* pen.tiff */,
 				E2ECE666099ADDA2004B73CA /* faster.tiff */,
 			);
 			name = Resources;
@@ -321,8 +315,6 @@
 				8D11072B0486CEB800E47090 /* InfoPlist.strings in Resources */,
 				E2D12BDE08519FF500915F17 /* Localizable.strings in Resources */,
 				E2D9F04F09877700001019ED /* Example folder in Resources */,
-				E25F1560098CD940007F67DA /* minus.tiff in Resources */,
-				E25F1563098CDAD9007F67DA /* pen.tiff in Resources */,
 				E2ECE667099ADDA2004B73CA /* faster.tiff in Resources */,
 				1D5AD2EE2334C4F50015B220 /* MainMenu.xib in Resources */,
 				1D3B52022EB61B1B007734BD /* Shortcuts.icon in Resources */,
