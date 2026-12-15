@@ -21,6 +21,12 @@ typedef struct LoadedPlugin
 	struct LoadedPlugin *prevPlugin;
 } LoadedPlugin;
 
+// LoadPlugin loads a plug-in only when IsPluginAdmitted accepts it: a host signed with a
+// Developer ID admits only plug-ins validly signed with a Developer ID; any other host
+// admits plug-ins with any valid signature, ad hoc included. Refusals go to the system log.
+Boolean								IsPluginAdmitted(CFURLRef inPluginURLRef);
+// The signature check itself, with the rule given: all architectures, nested code, strict, no symlinks out of the bundle.
+Boolean								IsPluginSignatureAcceptable(CFURLRef inPluginURLRef, Boolean inRequireDeveloperID);
 ContextualMenuInterfaceStruct **	LoadPlugin(CFURLRef inPluginURLRef);
 ContextualMenuInterfaceStruct **	FindLoadedPlugin(const LoadedPlugin* inLoadedPluginChain, CFURLRef inPluginURLRef);
 LoadedPlugin*						AddLoadedPluginToChain(LoadedPlugin* inLoadedPluginChain, CFURLRef inPluginURLRef, ContextualMenuInterfaceStruct **inInterface);

@@ -9,6 +9,150 @@
 
 #include "PluginLoading.h"
 #include <CoreFoundation/CFPlugInCOM.h>
+#include <Security/Security.h>
+#include <dispatch/dispatch.h>
+#include <os/log.h>
+#include <limits.h>
+
+// A Developer ID Application signature: Apple's anchor, the Developer ID
+// intermediate (1.2.840.113635.100.6.2.6) and the Developer ID Application
+// leaf (1.2.840.113635.100.6.1.13). Any team.
+static CFStringRef const kDeveloperIDRequirementText =
+	CFSTR("anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists");
+
+typedef enum HostSigningPolicy
+{
+	kHostSigningPolicy_Unknown = 0,	//the host's own signature could not be checked: refuse every plug-in
+	kHostSigningPolicy_Local,		//host not signed with a Developer ID: any valid signature, ad hoc included
+	kHostSigningPolicy_DeveloperID	//host signed with a Developer ID: plug-ins must be too
+} HostSigningPolicy;
+
+static dispatch_once_t sSigningPolicyOnce;
+static HostSigningPolicy sHostSigningPolicy = kHostSigningPolicy_Unknown;
+static SecRequirementRef sDeveloperIDRequirement = NULL;//kept for the lifetime of the process
+
+static void
+LogPluginRefusal(CFURLRef inPluginURLRef, const char *inReason, OSStatus inStatus)
+{
+	char pluginPath[PATH_MAX];
+	if( !CFURLGetFileSystemRepresentation(inPluginURLRef, true, (UInt8 *)pluginPath, sizeof(pluginPath)) )
+		strlcpy(pluginPath, "(path not representable)", sizeof(pluginPath));
+
+	char statusText[256];
+	statusText[0] = 0;
+	CFStringRef statusString = SecCopyErrorMessageString(inStatus, NULL);
+	if(statusString != NULL)
+	{
+		if( !CFStringGetCString(statusString, statusText, sizeof(statusText), kCFStringEncodingUTF8) )
+			statusText[0] = 0;
+		CFRelease(statusString);
+	}
+
+	os_log_error(OS_LOG_DEFAULT, "Contextual menu plug-in not loaded: %{public}s: %{public}s (%d %{public}s)",
+				pluginPath, inReason, (int)inStatus, statusText);
+}
+
+static void
+InitHostSigningPolicy(void *inUnused)
+{
+	(void)inUnused;
+	SecRequirementRef requirement = NULL;
+	OSStatus status = SecRequirementCreateWithString(kDeveloperIDRequirementText, kSecCSDefaultFlags, &requirement);
+	if( (status != errSecSuccess) || (requirement == NULL) )
+	{
+		os_log_error(OS_LOG_DEFAULT, "Contextual menu plug-ins disabled: the Developer ID requirement could not be created (%d)", (int)status);
+		return;
+	}
+	sDeveloperIDRequirement = requirement;
+
+	SecCodeRef selfCode = NULL;
+	status = SecCodeCopySelf(kSecCSDefaultFlags, &selfCode);
+	if( (status != errSecSuccess) || (selfCode == NULL) )
+	{
+		os_log_error(OS_LOG_DEFAULT, "Contextual menu plug-ins disabled: this application's own signature could not be read (%d)", (int)status);
+		return;
+	}
+
+	status = SecCodeCheckValidity(selfCode, kSecCSDefaultFlags, requirement);
+	CFRelease(selfCode);
+
+	if(status == errSecSuccess)
+	{
+		sHostSigningPolicy = kHostSigningPolicy_DeveloperID;
+	}
+	else if(status == errSecCSReqFailed)
+	{//validly signed, but not with a Developer ID: a local build
+		sHostSigningPolicy = kHostSigningPolicy_Local;
+	}
+	else
+	{//do not let a failed self check relax the rule
+		os_log_error(OS_LOG_DEFAULT, "Contextual menu plug-ins disabled: this application's own signature does not verify (%d)", (int)status);
+	}
+}
+
+Boolean
+IsPluginSignatureAcceptable(CFURLRef inPluginURLRef, Boolean inRequireDeveloperID)
+{
+	if(inPluginURLRef == NULL)
+		return false;
+
+	SecRequirementRef requirement = NULL;
+	if(inRequireDeveloperID)
+	{
+		dispatch_once_f(&sSigningPolicyOnce, NULL, InitHostSigningPolicy);
+		requirement = sDeveloperIDRequirement;
+		if(requirement == NULL)
+		{
+			LogPluginRefusal(inPluginURLRef, "the Developer ID requirement is not available", errSecCSInternalError);
+			return false;
+		}
+	}
+
+	SecStaticCodeRef pluginCode = NULL;
+	OSStatus status = SecStaticCodeCreateWithPath(inPluginURLRef, kSecCSDefaultFlags, &pluginCode);
+	if( (status != errSecSuccess) || (pluginCode == NULL) )
+	{
+		LogPluginRefusal(inPluginURLRef, "its code could not be opened", status);
+		return false;
+	}
+
+	//every architecture, nested code (frameworks, helpers) and strict bundle structure;
+	//no symlinks that leave the bundle (a sealed link to an outside framework seals only
+	//the link, so dyld would load whatever unsigned code sits at the target)
+	SecCSFlags checkFlags = kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate | kSecCSRestrictSymlinks;
+	status = SecStaticCodeCheckValidity(pluginCode, checkFlags, requirement);
+	CFRelease(pluginCode);
+
+	if(status == errSecSuccess)
+		return true;
+
+	if(status == errSecCSUnsigned)
+		LogPluginRefusal(inPluginURLRef, "it is not code signed", status);
+	else if(status == errSecCSReqFailed)
+		LogPluginRefusal(inPluginURLRef, "it is not signed with a Developer ID, which this signed release requires", status);
+	else
+		LogPluginRefusal(inPluginURLRef, "its code signature does not verify", status);
+	return false;
+}
+
+//the admission rule: a Developer ID signed host loads only Developer ID signed plug-ins;
+//any other host loads plug-ins with any valid signature, ad hoc included
+Boolean
+IsPluginAdmitted(CFURLRef inPluginURLRef)
+{
+	dispatch_once_f(&sSigningPolicyOnce, NULL, InitHostSigningPolicy);
+	switch(sHostSigningPolicy)
+	{
+		case kHostSigningPolicy_DeveloperID:
+			return IsPluginSignatureAcceptable(inPluginURLRef, true);
+		case kHostSigningPolicy_Local:
+			return IsPluginSignatureAcceptable(inPluginURLRef, false);
+		case kHostSigningPolicy_Unknown:
+		default:
+			LogPluginRefusal(inPluginURLRef, "this application's signing state is unknown", errSecCSInternalError);
+			return false;
+	}
+}
 
 //load and return plugin interface
 ContextualMenuInterfaceStruct **
@@ -18,6 +162,10 @@ LoadPlugin(CFURLRef inPluginURLRef)
 	CFUUIDRef factoryID = NULL;
 	IUnknownVTbl **iunknown = NULL;
 	ContextualMenuInterfaceStruct **interface = NULL;
+
+	//checked here, right before any of the plug-in's code is loaded
+	if( !IsPluginAdmitted(inPluginURLRef) )
+		return NULL;
 
 	// Create a CFPlugin using the URL.
 	// This step causes the plug-in's types and factories to be
