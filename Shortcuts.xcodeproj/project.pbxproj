@@ -27,7 +27,7 @@
 		E2A2F0B507C871470091B5C6 /* ExtractCMItemData.c in Sources */ = {isa = PBXBuildFile; fileRef = E2A2F0B407C871470091B5C6 /* ExtractCMItemData.c */; };
 		E2A2F0D507C8742E0091B5C6 /* ShortcutsController.m in Sources */ = {isa = PBXBuildFile; fileRef = E2A2F0D407C8742E0091B5C6 /* ShortcutsController.m */; };
 		E2C835B40FE3491D00682D0D /* CocoaBezelWindow.mm in Sources */ = {isa = PBXBuildFile; fileRef = E2C835B20FE3491D00682D0D /* CocoaBezelWindow.mm */; };
-		E2CC40CF0F6EDE2000486CCF /* ShortcutObserver.app in Copy Observer */ = {isa = PBXBuildFile; fileRef = E2E0F56909B4256100CD1E12 /* ShortcutObserver.app */; };
+		E2CC40CF0F6EDE2000486CCF /* ShortcutObserver.app in Copy Observer */ = {isa = PBXBuildFile; fileRef = 1DCBC1802F19660C0002B8AB /* ShortcutObserver.app */; };
 		E2D12BDE08519FF500915F17 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = E2D12BDC08519FF500915F17 /* Localizable.strings */; };
 		E2D9F04F09877700001019ED /* Example folder in Resources */ = {isa = PBXBuildFile; fileRef = E2D9F04E098776FF001019ED /* Example folder */; };
 		E2E579660892DEF300725BC9 /* HotKeyListController.m in Sources */ = {isa = PBXBuildFile; fileRef = E2E579650892DEF300725BC9 /* HotKeyListController.m */; };
@@ -108,7 +108,6 @@
 		E2CC400C0F6ED57800486CCF /* Shortcuts_Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Shortcuts_Info.plist; sourceTree = SOURCE_ROOT; };
 		E2D9EFE60987705A001019ED /* Example file.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Example file.png"; sourceTree = "<group>"; };
 		E2D9F04E098776FF001019ED /* Example folder */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "Example folder"; sourceTree = SOURCE_ROOT; };
-		E2E0F56909B4256100CD1E12 /* ShortcutObserver.app */ = {isa = PBXFileReference; lastKnownFileType = wrapper.application; name = ShortcutObserver.app; path = build/Development/ShortcutObserver.app; sourceTree = SOURCE_ROOT; };
 		E2E579640892DEF300725BC9 /* HotKeyListController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HotKeyListController.h; sourceTree = "<group>"; };
 		E2E579650892DEF300725BC9 /* HotKeyListController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HotKeyListController.m; sourceTree = "<group>"; };
 		E2ECE666099ADDA2004B73CA /* faster.tiff */ = {isa = PBXFileReference; lastKnownFileType = image.tiff; path = faster.tiff; sourceTree = SOURCE_ROOT; };
@@ -230,7 +229,6 @@
 			children = (
 				1D5AD2EC2334C4F40015B220 /* MainMenu.xib */,
 				1D3B52012EB61B1B007734BD /* Shortcuts.icon */,
-				E2E0F56909B4256100CD1E12 /* ShortcutObserver.app */,
 				E2D9F04E098776FF001019ED /* Example folder */,
 				E2D9EFE60987705A001019ED /* Example file.png */,
 				E2CC400C0F6ED57800486CCF /* Shortcuts_Info.plist */,

@@ -10,8 +10,9 @@
 # One xcodebuild of Shortcuts.xcodeproj: its target dependency builds the Observer
 # (ShortcutObserver/ShortcutObserver.xcodeproj) into the same build folder first.
 # After a build, the Observer embedded in the app must be the one this
-# configuration built; the "Copy Observer" phase names a fixed path, so a ship
-# build could otherwise carry a debug or stale Observer.
+# configuration built. The "Copy Observer" phase copies the Observer target's
+# product of the same configuration; the check catches a regression to a fixed
+# path, which once made every ship build carry the debug Observer.
 
 IN_CONFIG="${1:-ship}"
 IN_ACTION="${2:-build}"
@@ -49,9 +50,6 @@ echo "Building Shortcuts: $BUILD_CONFIG, $IN_ACTION, in $SCRIPT_DIR"
 build_status=$?
 if [ "$build_status" -ne 0 ]; then
     echo "build.sh: xcodebuild $IN_ACTION of the $BUILD_CONFIG configuration failed (exit $build_status)" >&2
-    if [ "$BUILD_CONFIG" = "Deployment" ]; then
-        echo "  If the \"Copy Observer\" phase failed: it copies build/Development/ShortcutObserver.app, which a clean removes." >&2
-    fi
     exit "$build_status"
 fi
 
