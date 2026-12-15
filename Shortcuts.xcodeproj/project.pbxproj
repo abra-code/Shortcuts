@@ -11,7 +11,6 @@
 		1D5A74002338B25E0048A2A5 /* ServiceManagement.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1D5A73FF2338B25E0048A2A5 /* ServiceManagement.framework */; };
 		1D5AD2E82334BCDF0015B220 /* Example file.png in Resources */ = {isa = PBXBuildFile; fileRef = E2D9EFE60987705A001019ED /* Example file.png */; };
 		1D5AD2EE2334C4F50015B220 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 1D5AD2EC2334C4F40015B220 /* MainMenu.xib */; };
-		1D8142ED233F51B9007D07CE /* RevealAccessibilityPrefs.scpt in Resources */ = {isa = PBXBuildFile; fileRef = 1D8142EC233F51B9007D07CE /* RevealAccessibilityPrefs.scpt */; };
 		8D11072B0486CEB800E47090 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 089C165CFE840E0CC02AAC07 /* InfoPlist.strings */; };
 		8D11072D0486CEB800E47090 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 29B97316FDCFA39411CA2CEA /* main.m */; settings = {ATTRIBUTES = (); }; };
 		8D11072F0486CEB800E47090 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1058C7A1FEA54F0111CA2CBB /* Cocoa.framework */; };
@@ -80,7 +79,6 @@
 		1D5AD2E72334BB060015B220 /* Shortcuts.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Shortcuts.entitlements; sourceTree = "<group>"; };
 		1D5AD2ED2334C4F40015B220 /* en */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = en; path = en.lproj/MainMenu.xib; sourceTree = "<group>"; };
 		1D8142E9233F35F3007D07CE /* CFObj.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CFObj.h; sourceTree = "<group>"; };
-		1D8142EC233F51B9007D07CE /* RevealAccessibilityPrefs.scpt */ = {isa = PBXFileReference; lastKnownFileType = file; path = RevealAccessibilityPrefs.scpt; sourceTree = "<group>"; };
 		29B97316FDCFA39411CA2CEA /* main.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
 		32CA4F630368D1EE00C91783 /* Shortcuts_Prefix.pch */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Shortcuts_Prefix.pch; sourceTree = "<group>"; };
 		8D1107320486CEB800E47090 /* Abracode Shortcuts.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Abracode Shortcuts.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -237,7 +235,6 @@
 				E25F155F098CD940007F67DA /* minus.tiff */,
 				E25F1562098CDAD9007F67DA /* pen.tiff */,
 				E2ECE666099ADDA2004B73CA /* faster.tiff */,
-				1D8142EC233F51B9007D07CE /* RevealAccessibilityPrefs.scpt */,
 			);
 			name = Resources;
 			sourceTree = "<group>";
@@ -322,7 +319,6 @@
 			files = (
 				1D5AD2E82334BCDF0015B220 /* Example file.png in Resources */,
 				8D11072B0486CEB800E47090 /* InfoPlist.strings in Resources */,
-				1D8142ED233F51B9007D07CE /* RevealAccessibilityPrefs.scpt in Resources */,
 				E2D12BDE08519FF500915F17 /* Localizable.strings in Resources */,
 				E2D9F04F09877700001019ED /* Example folder in Resources */,
 				E25F1560098CD940007F67DA /* minus.tiff in Resources */,

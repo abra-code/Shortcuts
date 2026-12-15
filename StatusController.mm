@@ -193,10 +193,14 @@ IsAppAddedToLoginItems(NSString *appBundleIdentifier)
 
 - (IBAction)reviewSystemPrefsAccessibility:(id)sender
 {
-	NSURL *prefsScriptURL = [[NSBundle mainBundle] URLForResource:@"RevealAccessibilityPrefs" withExtension:@"scpt"];
-	NSAppleScript *myScript = [[NSAppleScript alloc] initWithContentsOfURL:prefsScriptURL error:nil];
-	if(myScript != nil)
-		[myScript executeAndReturnError:nil];
+	//The Accessibility list of Privacy & Security, called "Device Control and Data Access"
+	//in macOS 27. System Settings (macOS 13 and later) still answers to the System
+	//Preferences pane id and anchor, and so does System Preferences on macOS 12. A URL
+	//needs no Automation permission, which scripting System Settings did, and it does
+	//not depend on System Settings' scripting dictionary.
+	NSURL *accessibilityPrivacyURL = [NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"];
+	if(accessibilityPrivacyURL != nil)
+		[[NSWorkspace sharedWorkspace] openURL:accessibilityPrivacyURL];
 }
 
 - (BOOL)isObserverRunning
