@@ -18,10 +18,12 @@
 	<string>ShortcutObserver</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>${SHORTCUTS_BUNDLE_VERSION}</string>
 	<key>CFBundleSignature</key>
 	<string>AbSO</string>
 	<key>CFBundleVersion</key>
-	<string>2.2</string>
+	<string>${SHORTCUTS_BUNDLE_VERSION}</string>
 	<key>CSResourcesFileMapped</key>
 	<true/>
 	<key>LSUIElement</key>
