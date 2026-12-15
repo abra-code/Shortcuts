@@ -156,27 +156,10 @@ BuildCMPluginList(void)
 	if(outArray == NULL)
 		return NULL;
 
-//user plugins	
-	memset(&folderRef, 0, sizeof(folderRef));
-	err = FSFindFolder(kUserDomain, kContextualMenuItemsFolderType, false, &folderRef);
-	if(err == noErr)
-	{
-		CFArrayRef oneLocationItems = CreateItemURLArrayForDirectory(&folderRef, kFolderItemsMatch_FoldersOnly, pluginExt);
-		if(oneLocationItems != NULL)
-		{
-			CFIndex itemCount = CFArrayGetCount(oneLocationItems);
-			for( i = 0; i < itemCount; i++ )
-			{
-				CFURLRef oneURL = CFArrayGetValueAtIndex(oneLocationItems, i);
-				Boolean isLoadable = IsPluginLoadable(oneURL);
-				if( isLoadable )
-					CFArrayAppendValue(outArray, oneURL);
-			}
-			CFRelease(oneLocationItems);
-		}
-	}
-
-//global plugins	
+//Plug-ins are loaded only from /Library/Contextual Menu Items, where installing
+//needs an administrator. ~/Library/Contextual Menu Items is not searched: any
+//process of the user can write there, and a plug-in runs inside ShortcutObserver
+//with its Accessibility and Automation permissions.
 	memset(&folderRef, 0, sizeof(folderRef));
 	err = FSFindFolder(kLocalDomain, kContextualMenuItemsFolderType, false, &folderRef);
 	if(err == noErr)

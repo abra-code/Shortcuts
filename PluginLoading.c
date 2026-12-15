@@ -20,16 +20,24 @@
 static CFStringRef const kDeveloperIDRequirementText =
 	CFSTR("anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists");
 
+// The same, notarized as well: what a Developer ID signed host asks of a plug-in.
+// Notarization is looked up in a stapled ticket, in the tickets the system keeps
+// for software it has assessed (an installed notarized package records them), or
+// over the network.
+static CFStringRef const kNotarizedDeveloperIDRequirementText =
+	CFSTR("anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and notarized");
+
 typedef enum HostSigningPolicy
 {
 	kHostSigningPolicy_Unknown = 0,	//the host's own signature could not be checked: refuse every plug-in
 	kHostSigningPolicy_Local,		//host not signed with a Developer ID: any valid signature, ad hoc included
-	kHostSigningPolicy_DeveloperID	//host signed with a Developer ID: plug-ins must be too
+	kHostSigningPolicy_DeveloperID	//host signed with a Developer ID: plug-ins must be too, and notarized
 } HostSigningPolicy;
 
 static dispatch_once_t sSigningPolicyOnce;
 static HostSigningPolicy sHostSigningPolicy = kHostSigningPolicy_Unknown;
 static SecRequirementRef sDeveloperIDRequirement = NULL;//kept for the lifetime of the process
+static SecRequirementRef sNotarizedDeveloperIDRequirement = NULL;//kept for the lifetime of the process
 
 static void
 LogPluginRefusal(CFURLRef inPluginURLRef, const char *inReason, OSStatus inStatus)
@@ -65,6 +73,15 @@ InitHostSigningPolicy(void *inUnused)
 	}
 	sDeveloperIDRequirement = requirement;
 
+	SecRequirementRef notarizedRequirement = NULL;
+	status = SecRequirementCreateWithString(kNotarizedDeveloperIDRequirementText, kSecCSDefaultFlags, &notarizedRequirement);
+	if( (status != errSecSuccess) || (notarizedRequirement == NULL) )
+	{
+		os_log_error(OS_LOG_DEFAULT, "Contextual menu plug-ins disabled: the notarization requirement could not be created (%d)", (int)status);
+		return;
+	}
+	sNotarizedDeveloperIDRequirement = notarizedRequirement;
+
 	SecCodeRef selfCode = NULL;
 	status = SecCodeCopySelf(kSecCSDefaultFlags, &selfCode);
 	if( (status != errSecSuccess) || (selfCode == NULL) )
@@ -91,19 +108,19 @@ InitHostSigningPolicy(void *inUnused)
 }
 
 Boolean
-IsPluginSignatureAcceptable(CFURLRef inPluginURLRef, Boolean inRequireDeveloperID)
+IsPluginSignatureAcceptable(CFURLRef inPluginURLRef, Boolean inRequireNotarizedDeveloperID)
 {
 	if(inPluginURLRef == NULL)
 		return false;
 
 	SecRequirementRef requirement = NULL;
-	if(inRequireDeveloperID)
+	if(inRequireNotarizedDeveloperID)
 	{
 		dispatch_once_f(&sSigningPolicyOnce, NULL, InitHostSigningPolicy);
-		requirement = sDeveloperIDRequirement;
-		if(requirement == NULL)
+		requirement = sNotarizedDeveloperIDRequirement;
+		if( (requirement == NULL) || (sDeveloperIDRequirement == NULL) )
 		{
-			LogPluginRefusal(inPluginURLRef, "the Developer ID requirement is not available", errSecCSInternalError);
+			LogPluginRefusal(inPluginURLRef, "the Developer ID and notarization requirements are not available", errSecCSInternalError);
 			return false;
 		}
 	}
@@ -121,21 +138,34 @@ IsPluginSignatureAcceptable(CFURLRef inPluginURLRef, Boolean inRequireDeveloperI
 	//the link, so dyld would load whatever unsigned code sits at the target)
 	SecCSFlags checkFlags = kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate | kSecCSRestrictSymlinks;
 	status = SecStaticCodeCheckValidity(pluginCode, checkFlags, requirement);
-	CFRelease(pluginCode);
 
 	if(status == errSecSuccess)
+	{
+		CFRelease(pluginCode);
 		return true;
+	}
+
+	//the requirement has two halves; say which one failed. The requirement is checked
+	//before the contents, so a failed requirement can also hide a broken signature.
+	OSStatus developerIDStatus = errSecCSReqFailed;
+	if( (status == errSecCSReqFailed) && inRequireNotarizedDeveloperID )
+		developerIDStatus = SecStaticCodeCheckValidity(pluginCode, checkFlags, sDeveloperIDRequirement);
+	CFRelease(pluginCode);
 
 	if(status == errSecCSUnsigned)
 		LogPluginRefusal(inPluginURLRef, "it is not code signed", status);
-	else if(status == errSecCSReqFailed)
+	else if( (status == errSecCSReqFailed) && (developerIDStatus == errSecSuccess) )
+		LogPluginRefusal(inPluginURLRef, "it is signed with a Developer ID but not notarized, which this signed release requires", status);
+	else if( (status == errSecCSReqFailed) && (developerIDStatus == errSecCSReqFailed) )
 		LogPluginRefusal(inPluginURLRef, "it is not signed with a Developer ID, which this signed release requires", status);
+	else if(status == errSecCSReqFailed)
+		LogPluginRefusal(inPluginURLRef, "its code signature does not verify", developerIDStatus);
 	else
 		LogPluginRefusal(inPluginURLRef, "its code signature does not verify", status);
 	return false;
 }
 
-//the admission rule: a Developer ID signed host loads only Developer ID signed plug-ins;
+//the admission rule: a Developer ID signed host loads only notarized, Developer ID signed plug-ins;
 //any other host loads plug-ins with any valid signature, ad hoc included
 Boolean
 IsPluginAdmitted(CFURLRef inPluginURLRef)
