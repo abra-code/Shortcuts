@@ -2,6 +2,8 @@
 ![Shortcuts Icon](Icon/Shortcuts-macOS-256x256@1x.png)  
 Abracode Shortcuts - macOS app to load and execute contextual menu plugins
 
+**[See how Shortcuts and Command Workshop work together - an interactive presentation](https://abracode.com/Projects/CommandWorkshop/#shortcuts)**
+
 ## Contextual menu plug-ins
 
 Abracode Shortcuts loads contextual menu plug-ins (`.plugin` bundles) from one folder only:
