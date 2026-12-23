@@ -468,14 +468,44 @@ bool IsBlankText(NSString *inText)
 	return (trimmed.length == 0);
 }
 
+//How long one Accessibility question to another application may wait for its answer.
+//The system's own limit is several seconds. Each question holds the main thread, where
+//the hot keys are handled, so an application that does not answer would stop them all
+//for that long
+static const float kAccessibilityTimeoutSeconds = 1.5f;
+
+//The system-wide element with the short wait set. Set on this element, the limit holds
+//for every Accessibility question this process asks
+static inline
+AXUIElementRef CreateSystemWideElementWithShortTimeout()
+{
+	AXUIElementRef systemWideElement = AXUIElementCreateSystemWide();
+	if(systemWideElement != nullptr)
+		AXUIElementSetMessagingTimeout(systemWideElement, kAccessibilityTimeoutSeconds);
+	return systemWideElement;
+}
+
 static inline
 CFStringRef CopyCurrentTextSelectionWithAccessibility()
 {
-	CFObj<AXUIElementRef> systemWideElement = AXUIElementCreateSystemWide();
+	CFObj<AXUIElementRef> systemWideElement = CreateSystemWideElementWithShortTimeout();
 	CFObj<AXUIElementRef> focusedElement;
 	AXError error = AXUIElementCopyAttributeValue(systemWideElement, kAXFocusedUIElementAttribute, (CFTypeRef *)&focusedElement);
-	if(error != kAXErrorSuccess)
+	if((error != kAXErrorSuccess) || (focusedElement == nullptr))
 		return nil;
+
+	//A password field is never read: its text must not become a command's context.
+	//AppKit and WebKit give bullets or nothing for one, but an application that draws
+	//its own controls may give the characters
+	CFObj<CFTypeRef> subrole;
+	error = AXUIElementCopyAttributeValue(focusedElement, kAXSubroleAttribute, &subrole);
+	if(error == kAXErrorCannotComplete)
+		return nil;//no answer in time: nothing is known of the element, and the next question would wait again
+	if((error == kAXErrorSuccess) && (subrole != nullptr) && (CFGetTypeID(subrole) == CFStringGetTypeID())
+		&& CFEqual(subrole, kAXSecureTextFieldSubrole))
+	{
+		return nil;
+	}
 
 	CFObj<CFTypeRef> selectedTextValue;
 	error = AXUIElementCopyAttributeValue(focusedElement, kAXSelectedTextAttribute, &selectedTextValue);
@@ -595,7 +625,7 @@ CFStringRef CopyCurrentTextSelectionWithAccessibility()
 // to accept the system dialog and go to preferences to allow Shortcuts Observer
 
 	NSString *selectedText = nullptr;
-	CFObj<AXUIElementRef> systemWideElement = AXUIElementCreateSystemWide();
+	CFObj<AXUIElementRef> systemWideElement = CreateSystemWideElementWithShortTimeout();
 	CFObj<AXUIElementRef> focusedElement;
 /*	AXError error =*/ AXUIElementCopyAttributeValue(systemWideElement, kAXFocusedUIElementAttribute, (CFTypeRef *)&focusedElement);
 /*
@@ -1591,6 +1621,13 @@ Cleanup:
 		}
 		currPlug = currPlug->prevPlugin;
 	}
+
+	//The selection is not kept once the menu is gone. After a chosen item it is freed
+	//already; after a menu closed with no choice it would stay in memory, text or file
+	//paths, until the next menu
+	if(mContextDesc.dataHandle != NULL)
+		AEDisposeDesc(&mContextDesc);
+	AEInitializeDescInline(&mContextDesc);
 }
 
 -(void)createAEListForFiles:(NSArray *)inFileNames
