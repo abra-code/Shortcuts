@@ -365,6 +365,32 @@ static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 	return ([anItem tag] != kPluginStatusItemTag);
 }
 
+//The plug-ins are loaded and asked for their items only here, when a pop-up is about to
+//open. Without this method AppKit would also fill the menus, through menuNeedsUpdate:,
+//to look for a key equivalent on a key press; the items have none
+- (BOOL)menuHasKeyEquivalent:(NSMenu *)menu forEvent:(NSEvent *)event target:(id *)target action:(SEL *)action
+{
+	return NO;
+}
+
+//The context of a pop-up changed (or was set at launch): its items are no longer right.
+//They are not rebuilt now, since that loads every plug-in and runs its code; the menu is
+//left with one line to show in the closed pop-up, and menuNeedsUpdate: fills it when the
+//user opens it
+- (void)resetItemsMenu:(NSMenu *)menu
+{
+	if(mActiveHotKeyDialog != kHotKeyDialog_None)
+		return;
+
+	[menu removeAllItems];
+
+	if(mChosenItemInfo != NULL)
+		CFRelease(mChosenItemInfo);
+	mChosenItemInfo = NULL;
+
+	[self addPluginStatusItem:NSLocalizedString(@"Choose a command", @"") toMenu:menu];
+}
+
 - (void)menuNeedsUpdate:(NSMenu *)menu
 {
 	if(mActiveHotKeyDialog != kHotKeyDialog_None)
@@ -714,7 +740,7 @@ static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 		mContextDesc = kEmptyAEDesc;
 		err = AEDuplicateDesc(&mFileContext, &mContextDesc);
 	*/
-		[self menuNeedsUpdate:mFileItemsMenu];
+		[self resetItemsMenu:mFileItemsMenu];
 	}
 }
 
@@ -731,7 +757,7 @@ static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 		mContextDesc = kEmptyAEDesc;
 		err = AEDuplicateDesc(&mFolderContext, &mContextDesc);
 	*/
-		[self menuNeedsUpdate:mFolderItemsMenu];
+		[self resetItemsMenu:mFolderItemsMenu];
 	}
 }
 
@@ -901,7 +927,7 @@ static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 			AEDisposeDesc(&mAETextContext);
 		mAETextContext = kEmptyAEDesc;
 		OSStatus err = CreateUniTextDescFromCFString((__bridge CFStringRef)self.contextText, &mAETextContext);
-		[self menuNeedsUpdate:mTextItemsMenu];
+		[self resetItemsMenu:mTextItemsMenu];
 	}
 	else if(contextID == 2)//file path
 	{
@@ -933,7 +959,7 @@ static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 				AEDisposeDesc(&aliasDesc);
 			}
 		}
-		[self menuNeedsUpdate:mFileItemsMenu];
+		[self resetItemsMenu:mFileItemsMenu];
 	}
 	else if(contextID == 3)//folder path
 	{
@@ -966,7 +992,7 @@ static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 				AEDisposeDesc(&aliasDesc);
 			}
 		}
-		[self menuNeedsUpdate:mFolderItemsMenu];
+		[self resetItemsMenu:mFolderItemsMenu];
 	}
 }
 
@@ -1126,7 +1152,10 @@ static inline NSUInteger CarbonToCocoaMenuModifiers(UInt32 inCarbonModifiers)
 
 	int senderTag = [sender tag];
 	if(senderTag == 3)//cancel
+	{
+		mActiveHotKeyDialog = kHotKeyDialog_None;//or the pop-ups would never be filled again
 		return;
+	}
 
 
 	CFIndex newModifiers = (CFIndex)[mHotKeyDialog getCarbonModifiers];

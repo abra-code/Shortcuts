@@ -18,6 +18,8 @@ A plug-in also has to be code signed, and checked:
 - A copy of Abracode Shortcuts you build yourself, with an ad hoc or other local signature, loads plug-ins with any valid signature, ad hoc included, so that locally built plug-ins can be tested.
 - Either way, an unsigned plug-in, or one modified after signing, is not loaded.
 
+Plug-ins are loaded when they are first needed, not at launch: ShortcutObserver loads one when a hot key or the menu calls for it, and the Shortcuts editor loads them when you open one of its pop-ups of commands. The same checks apply in both.
+
 A plug-in that is not loaded is named in the system log with the reason. To see the refusals of the last hour:
 
     log show --last 1h --predicate 'eventMessage CONTAINS "Contextual menu plug-in not loaded"'
