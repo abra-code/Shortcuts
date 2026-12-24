@@ -485,12 +485,23 @@ AXUIElementRef CreateSystemWideElementWithShortTimeout()
 	return systemWideElement;
 }
 
+//Set when an Accessibility question got no answer (in time, or at all). One hot key asks for a context
+//twice (text, then files, or the other way round), and for most applications both end in
+//the same questions: asked again, an application that does not answer would hold the hot
+//keys for the full wait a second time. Cleared where the handling of a hot key begins
+static bool sAccessibilityGotNoAnswer = false;
+
 static inline
 CFStringRef CopyCurrentTextSelectionWithAccessibility()
 {
+	if(sAccessibilityGotNoAnswer)
+		return nil;
+
 	CFObj<AXUIElementRef> systemWideElement = CreateSystemWideElementWithShortTimeout();
 	CFObj<AXUIElementRef> focusedElement;
 	AXError error = AXUIElementCopyAttributeValue(systemWideElement, kAXFocusedUIElementAttribute, (CFTypeRef *)&focusedElement);
+	if(error == kAXErrorCannotComplete)
+		sAccessibilityGotNoAnswer = true;
 	if((error != kAXErrorSuccess) || (focusedElement == nullptr))
 		return nil;
 
@@ -500,7 +511,10 @@ CFStringRef CopyCurrentTextSelectionWithAccessibility()
 	CFObj<CFTypeRef> subrole;
 	error = AXUIElementCopyAttributeValue(focusedElement, kAXSubroleAttribute, &subrole);
 	if(error == kAXErrorCannotComplete)
+	{
+		sAccessibilityGotNoAnswer = true;
 		return nil;//no answer in time: nothing is known of the element, and the next question would wait again
+	}
 	if((error == kAXErrorSuccess) && (subrole != nullptr) && (CFGetTypeID(subrole) == CFStringGetTypeID())
 		&& CFEqual(subrole, kAXSecureTextFieldSubrole))
 	{
@@ -509,6 +523,8 @@ CFStringRef CopyCurrentTextSelectionWithAccessibility()
 
 	CFObj<CFTypeRef> selectedTextValue;
 	error = AXUIElementCopyAttributeValue(focusedElement, kAXSelectedTextAttribute, &selectedTextValue);
+	if(error == kAXErrorCannotComplete)
+		sAccessibilityGotNoAnswer = true;
 	//the focused application builds this value: accept it only when it really is a string
 	if ((error == kAXErrorSuccess) && (selectedTextValue != nullptr) && (CFGetTypeID(selectedTextValue) == CFStringGetTypeID())
 		&& !IsBlankText((__bridge NSString *)(CFStringRef)selectedTextValue.Get()))
@@ -1037,6 +1053,7 @@ typedef struct ContextualMenuInterfaceStruct ContextualMenuInterfaceStruct;
         
         NSString *processName = CFBridgingRelease(cfProcessName.Detach());
         
+		sAccessibilityGotNoAnswer = false;
 		err = [self createContext: &contextDesc forFrontApp:processName frontAppPSN:&frontProcess prefersText:prefersTextContext];//ignore error and go with null context
 		if( (contextDesc.descriptorType == typeNull) || (contextDesc.dataHandle == NULL) )
 		{
@@ -1205,6 +1222,7 @@ Cleanup:
 		else
 		{
             NSString * __weak frontAppName = (__bridge NSString *)processName.Get();
+			sAccessibilityGotNoAnswer = false;
 			err = [self createContext: &mContextDesc forFrontApp:frontAppName frontAppPSN:&frontProcess prefersText:prefersTextContext];//ignore error and go with null context
 			if( (mContextDesc.descriptorType == typeNull) || (mContextDesc.dataHandle == NULL) )
 			{
